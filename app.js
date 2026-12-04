@@ -62,7 +62,10 @@ function khoiDong() {
     localStorage.setItem('data', JSON.stringify(d));
     if (!don) apDungDuLieu(d); else { DATA.tk = d.tk; hienThongKe(d.stats); }
     if (!k.sp.length) toast('Chưa có sản phẩm ở sheet BangGia');
-  }).catch(function (e) { if (!cache) toast(e.message); });
+  }).catch(function (e) {
+    if (cache) return; // có dữ liệu cũ thì vẫn dùng được, lỗi mạng tạm thời bỏ qua
+    if (e.message.indexOf('PIN') >= 0) { localStorage.removeItem('pin'); hoiPin(e.message); } else toast(e.message);
+  });
 }
 
 /* ---------- Tạo đơn ---------- */
