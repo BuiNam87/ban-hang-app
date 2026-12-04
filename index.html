@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Bán hàng</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://img.vietqr.io">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a;overscroll-behavior:none}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding:16px 16px 110px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:4px 0 16px}
+.top h1{font-size:20px;margin:0}.stats{font-size:13px;color:#475569;background:#fff;border-radius:999px;padding:6px 12px}
+.hero{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-radius:20px;padding:28px 20px;text-align:center;box-shadow:0 10px 30px rgba(15,118,110,.25)}
+.hero p{margin:0 0 18px;opacity:.9}
+.btn{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.45}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn-white{background:#fff;color:#0f766e;width:100%;font-size:17px;padding:15px}
+.btn-main{background:#0f766e;color:#fff}
+.btn-ghost{background:#e2e8f0;color:#334155}
+.card{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:12px}
+.ma{display:flex;justify-content:space-between;align-items:center}
+.ma b{font-size:18px;color:#0f766e}.lbl{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.5px}
+.nhom{font-size:13px;font-weight:700;color:#0f766e;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0}
+.nhom:first-child{border:0;margin-top:4px;padding-top:0}
+.item{display:grid;grid-template-columns:1fr auto 92px;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9}
+.item:last-child{border-bottom:0}.item.on .ten{color:#0f766e}
+.ten{font-weight:600}.gia{font-size:13px;color:#64748b;margin-top:2px}
+.step{display:flex;align-items:center;background:#f1f5f9;border-radius:10px}
+.step button{width:40px;height:40px;border:0;background:none;font-size:22px;color:#0f766e}
+.step span{min-width:24px;text-align:center;font-weight:600}
+.tt{text-align:right;font-weight:600}
+select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;font-family:inherit;background:#fff;margin-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -4px 20px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}
+.bar .in{max-width:480px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.bar .sum{flex:1}.bar .sum div:last-child{font-size:22px;font-weight:700;color:#0f766e}
+.ov{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.qr{background:#fff;border-radius:20px;width:100%;max-width:340px;padding:18px;text-align:center}
+.qr .amt{font-size:28px;font-weight:700;color:#0f766e}
+.pill{display:inline-block;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:600;margin-top:4px}
+.qr img{width:230px;height:230px;margin:12px auto;display:block;border-radius:12px;border:1px solid #e5e7eb;padding:6px;background:#f8fafc}
+.info{background:#f8fafc;border-radius:10px;padding:8px 12px;font-size:13px;text-align:left}
+.info div{display:flex;justify-content:space-between;padding:2px 0}.info span{color:#64748b}
+.row2{display:flex;gap:8px;margin-top:12px}.row2 .btn{flex:1}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:20;max-width:90%;text-align:center}
+.pin{max-width:320px;margin:15vh auto 0;text-align:center}
+.pin p{color:#64748b;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="manPin" class="pin" hidden>
+    <h1>🧾 Bán hàng</h1>
+    <p id="pinMsg">Nhập mã PIN đã đặt trên Google Sheet (menu 🧾 QR → Đặt mã PIN)</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Mã PIN">
+    <button class="btn btn-main" style="width:100%;margin-top:12px" onclick="luuPin()">Vào app</button>
+  </div>
+
+  <div id="manChinh" hidden>
+    <div class="top"><h1>🧾 Bán hàng</h1><div class="stats" id="stats">…</div></div>
+
+    <div id="home"><div class="hero"><p>Tạo đơn, khách quét QR là xong</p>
+      <button class="btn btn-white" id="btnTao" onclick="taoDon()" disabled>＋ Tạo đơn hàng mới</button></div></div>
+
+    <div id="form" hidden>
+      <div class="card ma"><div><div class="lbl">Mã đơn hàng</div><b id="ma"></b></div><button class="btn btn-ghost" onclick="huy()">Hủy</button></div>
+      <div class="card"><div class="lbl">Thiết bị</div><div id="ds"></div></div>
+      <div class="card"><div class="lbl">Nhận tiền vào tài khoản</div><select id="tk"></select></div>
+      <div class="bar"><div class="in"><div class="sum"><div class="lbl">Thành tiền</div><div id="tong">0 đ</div></div>
+        <button class="btn btn-main" id="btnQr" onclick="xuatQr()" disabled>Xuất QR</button></div></div>
+    </div>
+  </div>
+
+  <div class="ov" id="qr" hidden><div class="qr">
+    <div class="lbl">Quét để thanh toán</div><div class="amt" id="qTien"></div><div class="pill" id="qMa"></div>
+    <img id="qImg" alt="QR">
+    <div class="info"><div><span>Ngân hàng</span><b id="qNh"></b></div><div><span>Số tài khoản</span><b id="qStk"></b></div><div><span>Chủ tài khoản</span><b id="qTen"></b></div></div>
+    <div class="row2"><button class="btn btn-ghost" onclick="dongQr()">Sửa đơn</button><button class="btn btn-main" id="btnXong" onclick="daXong()">✓ Đã xong</button></div>
+  </div></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

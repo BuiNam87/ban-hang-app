@@ -1,0 +1,142 @@
+/**
+ * App bán hàng: giao diện chạy sẵn trên máy, chỉ gọi server (Google Apps Script) khi cần:
+ *  - init: bảng giá + tài khoản + thống kê (lưu cache, lần sau mở hiện ngay rồi cập nhật ngầm)
+ *  - taoMa: cấp mã đơn (gọi ngầm ngay khi bấm Tạo đơn, không chặn màn hình)
+ *  - luu: ghi đơn vào sheet DuLieuBanHang
+ */
+var API = 'https://script.google.com/macros/s/AKfycbyJHWINKR4S8ANnk0cqKGxvDwEJLRFLQcP7YYbkZsCMHXX4FPN0_2uKf8g8VwESufMm/exec';
+var DATA = null, don = null, dongSp = [];
+
+function $(id) { return document.getElementById(id); }
+function fmt(n) { return Number(n).toLocaleString('vi-VN'); }
+function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function () { e.hidden = true; }, 2800); }
+function man(id) { $('home').hidden = id !== 'home'; $('form').hidden = id !== 'form'; }
+
+/** Gọi API: POST text/plain (không bị chặn CORS). Sai PIN -> quay lại màn nhập PIN. */
+function api(action, data) {
+  var body = Object.assign({ pin: localStorage.getItem('pin') || '', action: action }, data || {});
+  return fetch(API, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .catch(function () { throw new Error('Không kết nối được, kiểm tra mạng rồi thử lại'); })
+    .then(function (k) {
+      if (k.ok) return k;
+      if (k.loi === 'SAI_PIN') { localStorage.removeItem('pin'); hoiPin('Mã PIN không đúng, nhập lại'); }
+      throw new Error(k.loi === 'SAI_PIN' ? 'Sai mã PIN' : k.loi);
+    });
+}
+
+/* ---------- Mã PIN ---------- */
+function hoiPin(msg) {
+  $('manChinh').hidden = true; $('qr').hidden = true; $('manPin').hidden = false;
+  if (msg) $('pinMsg').textContent = msg;
+  $('pinInput').value = ''; $('pinInput').focus();
+}
+function luuPin() {
+  var p = $('pinInput').value.trim();
+  if (!p) return;
+  localStorage.setItem('pin', p);
+  $('manPin').hidden = true; khoiDong();
+}
+$('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') luuPin(); });
+
+/* ---------- Khởi động: hiện cache ngay, tải mới ngầm ---------- */
+function apDungDuLieu(d) {
+  DATA = d;
+  var sel = $('tk'), cu = sel.value;
+  sel.innerHTML = '';
+  d.tk.forEach(function (t, i) { var o = document.createElement('option'); o.value = i; o.textContent = t.goiNho || (t.nh + ' - ' + t.stk); sel.appendChild(o); });
+  if (cu && cu < d.tk.length) sel.value = cu;
+  $('btnTao').disabled = !d.sp.length || !d.tk.length;
+  if (d.stats) hienThongKe(d.stats);
+  d.tk.forEach(function (t) { new Image().src = qrUrl(t, 0, ''); }); // làm nóng kết nối tới vietqr
+}
+function hienThongKe(s) { $('stats').textContent = 'Hôm nay: ' + s.soDon + ' đơn · ' + fmt(s.tong) + ' đ'; }
+
+function khoiDong() {
+  if (!localStorage.getItem('pin')) { hoiPin(); return; }
+  $('manChinh').hidden = false;
+  var cache = localStorage.getItem('data');
+  if (cache) apDungDuLieu(JSON.parse(cache));
+  api('init').then(function (k) {
+    var d = { sp: k.sp, tk: k.tk, stats: k.stats };
+    localStorage.setItem('data', JSON.stringify(d));
+    if (!don) apDungDuLieu(d); else { DATA.tk = d.tk; hienThongKe(d.stats); }
+    if (!k.sp.length) toast('Chưa có sản phẩm ở sheet BangGia');
+  }).catch(function (e) { if (!cache) toast(e.message); });
+}
+
+/* ---------- Tạo đơn ---------- */
+function taoDon() {
+  don = { ma: '', sl: {} };
+  $('ma').textContent = 'đang lấy mã…'; $('tk').value = 0;
+  veSanPham(); man('form');
+  layMa(don);
+}
+function layMa(d) {
+  api('taoMa').then(function (k) {
+    if (don !== d) return; // đơn đã hủy
+    d.ma = k.ma; $('ma').textContent = k.ma; capNhat();
+  }).catch(function (e) {
+    if (don !== d) return;
+    $('ma').textContent = 'lỗi – chạm để thử lại'; $('ma').onclick = function () { $('ma').onclick = null; $('ma').textContent = 'đang lấy mã…'; layMa(d); };
+    toast(e.message);
+  });
+}
+
+function veSanPham() {
+  var box = $('ds'), nhom = null; box.innerHTML = ''; dongSp = [];
+  DATA.sp.forEach(function (p, i) {
+    if (p.nhom !== nhom) { nhom = p.nhom; var h = document.createElement('div'); h.className = 'nhom'; h.textContent = nhom; box.appendChild(h); }
+    var r = document.createElement('div'); r.className = 'item';
+    r.innerHTML = '<div><div class="ten"></div><div class="gia"></div></div><div class="step"><button>−</button><span>0</span><button>+</button></div><div class="tt">—</div>';
+    r.querySelector('.ten').textContent = p.loai || p.nhom;
+    r.querySelector('.gia').textContent = fmt(p.gia) + ' đ';
+    var b = r.querySelectorAll('button');
+    b[0].onclick = function () { doiSl(i, -1); }; b[1].onclick = function () { doiSl(i, 1); };
+    box.appendChild(r); dongSp.push(r);
+  });
+  capNhat();
+}
+
+function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k] || 0) + d); capNhat(); }
+
+function capNhat() {
+  var tong = 0;
+  DATA.sp.forEach(function (p, i) {
+    var sl = don.sl[p.ten] || 0, tt = sl * p.gia, r = dongSp[i]; tong += tt;
+    r.querySelector('.step span').textContent = sl;
+    r.querySelector('.tt').textContent = tt ? fmt(tt) : '—';
+    r.classList.toggle('on', sl > 0);
+  });
+  don.tong = tong; $('tong').textContent = fmt(tong) + ' đ';
+  $('btnQr').disabled = tong <= 0 || !don.ma;
+}
+
+/* ---------- QR + lưu ---------- */
+function qrUrl(t, tien, ma) {
+  return 'https://img.vietqr.io/image/' + encodeURIComponent(t.nh) + '-' + encodeURIComponent(t.stk) +
+    '-qr_only.png?amount=' + tien + '&addInfo=' + encodeURIComponent(ma) + '&accountName=' + encodeURIComponent(t.ten);
+}
+function xuatQr() {
+  var t = DATA.tk[$('tk').value];
+  $('qImg').src = qrUrl(t, don.tong, don.ma);
+  $('qTien').textContent = fmt(don.tong) + ' đ'; $('qMa').textContent = 'Nội dung: ' + don.ma;
+  $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
+  $('qr').hidden = false;
+}
+function dongQr() { $('qr').hidden = true; }
+
+function daXong() {
+  var b = $('btnXong'); b.disabled = true; b.textContent = 'Đang lưu…';
+  var items = DATA.sp.filter(function (p) { return don.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: don.sl[p.ten] }; });
+  api('luu', { don: { ma: don.ma, tk: DATA.tk[$('tk').value].goiNho, items: items } }).then(function (k) {
+    b.disabled = false; b.textContent = '✓ Đã xong';
+    $('qr').hidden = true; don = null; man('home');
+    hienThongKe(k.stats); toast('Đã lưu đơn ' + k.ma + ' · ' + fmt(k.tong) + ' đ');
+  }).catch(function (e) { b.disabled = false; b.textContent = '✓ Đã xong'; toast(e.message); });
+}
+
+function huy() { if (confirm('Hủy đơn ' + (don.ma || '') + '?')) { don = null; man('home'); } }
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+khoiDong();
