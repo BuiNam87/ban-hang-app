@@ -122,12 +122,18 @@ function qrUrl(t, tien, ma) {
     '-qr_only.png?amount=' + tien + '&addInfo=' + encodeURIComponent(ma) + '&accountName=' + encodeURIComponent(t.ten);
 }
 function xuatQr() {
-  var t = DATA.tk[$('tk').value];
-  $('qImg').src = qrUrl(t, don.tong, don.ma);
-  $('qTien').textContent = fmt(don.tong) + ' đ'; $('qMa').textContent = 'Nội dung: ' + don.ma;
-  $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
+  veQr();
   $('qOk').hidden = true; $('qr').hidden = false;
   batDauDo();
+}
+/** Vẽ QR cho số tiền CÒN THIẾU (khách đã chuyển một phần thì QR tự đổi sang phần còn lại, giữ nguyên mã đơn). */
+function veQr() {
+  var t = DATA.tk[$('tk').value], nhan = don.daNhan || 0, con = Math.max(don.tong - nhan, 0);
+  $('qImg').src = qrUrl(t, con, don.ma);
+  $('qLbl').textContent = nhan > 0 ? 'Đã nhận ' + fmt(nhan) + ' đ · quét để chuyển nốt' : 'Quét để thanh toán';
+  $('qTien').textContent = fmt(con) + ' đ'; $('qMa').textContent = 'Nội dung: ' + don.ma;
+  $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
+  if (nhan > 0) hienCk('thieu', con);
 }
 function dongQr() { dungDo(); $('qr').hidden = true; }
 
@@ -136,14 +142,14 @@ var doTT = null; // phiên dò đang chạy: { ma, tien, het, timer }
 function batDauDo() {
   dungDo();
   var phien = doTT = { ma: don.ma, tien: don.tong, het: Date.now() + 15 * 60000 };
-  hienCk('cho');
+  if (don.daNhan > 0) hienCk('thieu', don.tong - don.daNhan); else hienCk('cho');
   (function hoi() {
     if (doTT !== phien) return;
     if (Date.now() > phien.het) { hienCk('dung'); return; }
     api('kiemTra', { ma: phien.ma }).then(function (k) {
       if (doTT !== phien) return;
       if (k.nhan >= phien.tien) return thanhToanXong(k.nhan);
-      if (k.nhan > 0) hienCk('thieu', phien.tien - k.nhan);
+      if (k.nhan > 0 && k.nhan !== don.daNhan) { don.daNhan = k.nhan; veQr(); } // nhận một phần -> QR phần còn lại
       phien.timer = setTimeout(hoi, 3000);
     }).catch(function (e) {
       if (doTT !== phien) return;
@@ -156,7 +162,7 @@ function dungDo() { if (doTT) clearTimeout(doTT.timer); doTT = null; }
 function hienCk(kieu, thieu) {
   var el = $('qCk');
   el.className = 'ck ' + kieu; el.onclick = null;
-  $('qCkTxt').textContent = kieu === 'thieu' ? 'Đã nhận một phần, còn thiếu ' + fmt(thieu) + ' đ'
+  $('qCkTxt').textContent = kieu === 'thieu' ? 'Còn thiếu ' + fmt(thieu) + ' đ · đang chờ chuyển nốt…'
     : kieu === 'dung' ? 'Đã dừng tự dò · chạm để dò tiếp' : 'Đang chờ khách chuyển khoản…';
   if (kieu === 'dung') el.onclick = batDauDo;
 }
