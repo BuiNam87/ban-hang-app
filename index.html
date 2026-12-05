@@ -60,6 +60,7 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
 .info{background:#f8fafc;border-radius:10px;padding:8px 12px;font-size:13px;text-align:left}
 .info div{display:flex;justify-content:space-between;padding:2px 0}.info span{color:#64748b}
 .row2{display:flex;gap:8px;margin-top:12px}.row2 .btn{flex:1}
+.huyQr{border:0;background:none;color:#dc2626;font-size:14px;font-weight:600;margin-top:10px;padding:8px;font-family:inherit;cursor:pointer}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:20;max-width:90%;text-align:center}
 .pin{max-width:320px;margin:15vh auto 0;text-align:center}
 .pin p{color:#64748b;font-size:14px}
@@ -96,6 +97,7 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
     <div class="ck" id="qCk"><span class="dot"></span><span id="qCkTxt"></span></div>
     <div class="info"><div><span>Ngân hàng</span><b id="qNh"></b></div><div><span>Số tài khoản</span><b id="qStk"></b></div><div><span>Chủ tài khoản</span><b id="qTen"></b></div></div>
     <div class="row2"><button class="btn btn-ghost" onclick="dongQr()">Sửa đơn</button><button class="btn btn-main" id="btnXong" onclick="daXong()">✓ Đã xong</button></div>
+    <button class="huyQr" onclick="huy()">Khách không mua nữa · Hủy đơn</button>
     <div class="ok" id="qOk" hidden><div class="tick">✓</div><div class="okT">Chuyển khoản thành công</div>
       <div class="okM" id="qOkM"></div><div class="okS" id="qOkS"></div>
       <button class="btn btn-main" id="btnOk" style="width:100%;margin-top:18px" onclick="xongThanhToan()">Xong</button></div>

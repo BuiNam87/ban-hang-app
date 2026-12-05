@@ -57,16 +57,35 @@ function khoiDong() {
   if (!localStorage.getItem('pin')) { hoiPin(); return; }
   $('manChinh').hidden = false;
   var cache = localStorage.getItem('data');
-  if (cache) apDungDuLieu(JSON.parse(cache));
+  if (cache) { apDungDuLieu(JSON.parse(cache)); khoiPhucDon(); }
   api('init').then(function (k) {
     var d = { sp: k.sp, tk: k.tk, stats: k.stats };
     localStorage.setItem('data', JSON.stringify(d));
-    if (!don) apDungDuLieu(d); else { DATA.tk = d.tk; hienThongKe(d.stats); }
+    if (!don) { apDungDuLieu(d); khoiPhucDon(); } else { DATA.tk = d.tk; hienThongKe(d.stats); }
     if (!k.sp.length) toast('Chưa có sản phẩm ở sheet BangGia');
   }).catch(function (e) {
     if (cache) return; // có dữ liệu cũ thì vẫn dùng được, lỗi mạng tạm thời bỏ qua
     if (e.message.indexOf('PIN') >= 0) { localStorage.removeItem('pin'); hoiPin(e.message); } else toast(e.message);
   });
+}
+
+/* ---------- Nhớ đơn đang làm dở trên máy: F5 / tắt app mở lại vẫn còn đơn để Hủy hoặc thu tiền tiếp ---------- */
+function nhoDon() {
+  if (!don) { localStorage.removeItem('donDo'); return; }
+  localStorage.setItem('donDo', JSON.stringify({ ma: don.ma, sl: don.sl, gia: don.gia, tk: $('tk').value,
+    coTrenSheet: !!don.coTrenSheet, daNhan: don.daNhan || 0, qr: !$('qr').hidden }));
+}
+function khoiPhucDon() {
+  var s = localStorage.getItem('donDo');
+  if (don || !s || !DATA) return;
+  var o = JSON.parse(s);
+  don = { ma: o.ma || '', sl: o.sl || {}, gia: o.gia || {}, coTrenSheet: o.coTrenSheet, daNhan: o.daNhan };
+  if (o.tk < DATA.tk.length) $('tk').value = o.tk;
+  $('ma').textContent = don.ma || 'đang lấy mã…';
+  veSanPham(); man('form');
+  if (!don.ma) layMa(don);
+  else if (o.qr && don.tong > 0) xuatQr(); // đang mở QR -> mở lại, dò tiền tiếp
+  toast('Đã mở lại đơn đang làm dở' + (don.ma ? ' ' + don.ma : ''));
 }
 
 /* ---------- Tạo đơn ---------- */
@@ -129,7 +148,7 @@ function suaGia(i) {
 function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k] || 0) + d); canLuuLai(); capNhat(); }
 /** Đơn đổi (số lượng / tài khoản) -> lần Xuất QR sau ghi đè lại trên sheet. */
 function canLuuLai() { if (don) { don.luu = null; don.daLuu = false; } }
-$('tk').addEventListener('change', canLuuLai);
+$('tk').addEventListener('change', function () { canLuuLai(); nhoDon(); });
 
 function capNhat() {
   var tong = 0;
@@ -141,6 +160,7 @@ function capNhat() {
   });
   don.tong = tong; $('tong').textContent = fmt(tong) + ' đ';
   $('btnQr').disabled = tong <= 0 || !don.ma;
+  nhoDon();
 }
 
 /* ---------- QR + lưu ---------- */
@@ -152,7 +172,7 @@ function xuatQr() {
   veQr();
   $('qOk').hidden = true; $('qr').hidden = false;
   batDauDo();
-  baoManHinh(true);
+  baoManHinh(true); nhoDon();
   luuDonHienTai().catch(function (e) { toast('Chưa lưu được đơn: ' + e.message); }); // lưu đơn ngay để bot khớp được tiền
 }
 
@@ -174,7 +194,7 @@ function veQr() {
   $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
   if (nhan > 0) hienCk('thieu', con);
 }
-function dongQr() { dungDo(); $('qr').hidden = true; baoManHinh(false); }
+function dongQr() { dungDo(); $('qr').hidden = true; baoManHinh(false); nhoDon(); }
 
 /* ---------- Dò thanh toán: bot Telegram báo giao dịch về server, app hỏi lại mỗi 3 giây ---------- */
 var doTT = null; // phiên dò đang chạy: { ma, tien, het, timer }
@@ -226,14 +246,14 @@ function luuDonHienTai(xong) {
   if (d.luu && !xong) return d.luu; // đã lưu / đang lưu bản này -> dùng lại, không gửi trùng
   var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten], gia: d.gia[p.ten] || p.gia }; });
   var luu = d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items, xong: !!xong } }).then(function (k) {
-    d.coTrenSheet = true;
+    d.coTrenSheet = true; if (don === d) nhoDon();
     if (d.luu === luu) d.daLuu = true;
     hienThongKe(k.stats); return k;
   }, function (e) { if (d.luu === luu) d.luu = null; throw e; });
   return luu;
 }
 function veHome(msg) {
-  baoManHinh(false);
+  baoManHinh(false); localStorage.removeItem('donDo'); // đơn đã xong / hủy -> không mở lại nữa
   if (canTaiLai) { setTimeout(function () { location.reload(); }, 800); return; } // có bản mới tải về lúc đang lập đơn (đợi báo màn hình khách xong)
   dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg);
 }
