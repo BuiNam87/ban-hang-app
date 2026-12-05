@@ -221,7 +221,10 @@ function luuDonHienTai(xong) {
   }, function (e) { if (d.luu === luu) d.luu = null; throw e; });
   return luu;
 }
-function veHome(msg) { dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg); }
+function veHome(msg) {
+  if (canTaiLai) { location.reload(); return; } // có bản mới tải về lúc đang lập đơn
+  dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg);
+}
 
 function daXong() {
   var b = $('btnXong'); b.disabled = true; b.textContent = 'Đang lưu…';
@@ -243,5 +246,14 @@ function huy() {
   }).catch(function (e) { toast(e.message); });
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+/* Có bản app mới -> tự tải lại 1 lần (đang lập dở đơn thì đợi về màn hình chính, không mất đơn). */
+var canTaiLai = false;
+if ('serviceWorker' in navigator) {
+  var coBanCu = !!navigator.serviceWorker.controller; // lần cài đầu tiên thì không cần tải lại
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!coBanCu) return;
+    if (don) canTaiLai = true; else location.reload();
+  });
+  navigator.serviceWorker.register('sw.js');
+}
 khoiDong();
