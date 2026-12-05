@@ -3,6 +3,7 @@
  *  - init: bảng giá + tài khoản + thống kê (lưu cache, lần sau mở hiện ngay rồi cập nhật ngầm)
  *  - taoMa: cấp mã đơn (gọi ngầm ngay khi bấm Tạo đơn, không chặn màn hình)
  *  - luu: ghi đơn vào sheet DuLieuBanHang
+ *  - kiemTra: hỏi số tiền bot Telegram đã báo về cho mã đơn (khi đang mở QR)
  */
 var API = 'https://script.google.com/macros/s/AKfycbyJHWINKR4S8ANnk0cqKGxvDwEJLRFLQcP7YYbkZsCMHXX4FPN0_2uKf8g8VwESufMm/exec';
 var DATA = null, don = null, dongSp = [];
@@ -125,21 +126,80 @@ function xuatQr() {
   $('qImg').src = qrUrl(t, don.tong, don.ma);
   $('qTien').textContent = fmt(don.tong) + ' đ'; $('qMa').textContent = 'Nội dung: ' + don.ma;
   $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
-  $('qr').hidden = false;
+  $('qOk').hidden = true; $('qr').hidden = false;
+  batDauDo();
 }
-function dongQr() { $('qr').hidden = true; }
+function dongQr() { dungDo(); $('qr').hidden = true; }
+
+/* ---------- Dò thanh toán: bot Telegram báo giao dịch về server, app hỏi lại mỗi 3 giây ---------- */
+var doTT = null; // phiên dò đang chạy: { ma, tien, het, timer }
+function batDauDo() {
+  dungDo();
+  var phien = doTT = { ma: don.ma, tien: don.tong, het: Date.now() + 15 * 60000 };
+  hienCk('cho');
+  (function hoi() {
+    if (doTT !== phien) return;
+    if (Date.now() > phien.het) { hienCk('dung'); return; }
+    api('kiemTra', { ma: phien.ma }).then(function (k) {
+      if (doTT !== phien) return;
+      if (k.nhan >= phien.tien) return thanhToanXong(k.nhan);
+      if (k.nhan > 0) hienCk('thieu', phien.tien - k.nhan);
+      phien.timer = setTimeout(hoi, 3000);
+    }).catch(function (e) {
+      if (doTT !== phien) return;
+      if (e.message.indexOf('PIN') >= 0) return dungDo();
+      phien.timer = setTimeout(hoi, 5000); // mất mạng tạm thời -> thử lại chậm hơn
+    });
+  })();
+}
+function dungDo() { if (doTT) clearTimeout(doTT.timer); doTT = null; }
+function hienCk(kieu, thieu) {
+  var el = $('qCk');
+  el.className = 'ck ' + kieu; el.onclick = null;
+  $('qCkTxt').textContent = kieu === 'thieu' ? 'Đã nhận một phần, còn thiếu ' + fmt(thieu) + ' đ'
+    : kieu === 'dung' ? 'Đã dừng tự dò · chạm để dò tiếp' : 'Đang chờ khách chuyển khoản…';
+  if (kieu === 'dung') el.onclick = batDauDo;
+}
+function thanhToanXong(nhan) {
+  dungDo();
+  $('qOkM').textContent = fmt(nhan) + ' đ'; $('qOkS').textContent = 'Đang lưu đơn ' + don.ma + '…';
+  $('qOk').hidden = false;
+  if (navigator.vibrate) navigator.vibrate([80, 60, 180]);
+  luuDonHienTai().then(function (k) { $('qOkS').textContent = 'Đã lưu đơn ' + k.ma + ' vào sheet'; })
+    .catch(function (e) { $('qOkS').textContent = e.message + ' · bấm Xong để lưu lại'; });
+}
+function xongThanhToan() {
+  if (don.daLuu) return veHome();
+  var b = $('btnOk'); b.disabled = true; $('qOkS').textContent = 'Đang lưu đơn…';
+  luuDonHienTai().then(function (k) { b.disabled = false; veHome('Đã lưu đơn ' + k.ma); })
+    .catch(function (e) { b.disabled = false; $('qOkS').textContent = e.message; });
+}
+
+/* ---------- Lưu đơn (dùng chung cho nút Đã xong và tự lưu khi nhận tiền) ---------- */
+function luuDonHienTai() {
+  var d = don;
+  if (d.luu) return d.luu; // đang lưu dở -> dùng lại, không gửi trùng
+  var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten] }; });
+  d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items } }).then(function (k) {
+    d.daLuu = true; hienThongKe(k.stats); return k;
+  }, function (e) {
+    d.luu = null;
+    if (/đã được lưu/.test(e.message)) { d.daLuu = true; return { ma: d.ma, tong: d.tong }; }
+    throw e;
+  });
+  return d.luu;
+}
+function veHome(msg) { dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg); }
 
 function daXong() {
   var b = $('btnXong'); b.disabled = true; b.textContent = 'Đang lưu…';
-  var items = DATA.sp.filter(function (p) { return don.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: don.sl[p.ten] }; });
-  api('luu', { don: { ma: don.ma, tk: DATA.tk[$('tk').value].goiNho, items: items } }).then(function (k) {
+  luuDonHienTai().then(function (k) {
     b.disabled = false; b.textContent = '✓ Đã xong';
-    $('qr').hidden = true; don = null; man('home');
-    hienThongKe(k.stats); toast('Đã lưu đơn ' + k.ma + ' · ' + fmt(k.tong) + ' đ');
+    veHome('Đã lưu đơn ' + k.ma + ' · ' + fmt(k.tong) + ' đ');
   }).catch(function (e) { b.disabled = false; b.textContent = '✓ Đã xong'; toast(e.message); });
 }
 
-function huy() { if (confirm('Hủy đơn ' + (don.ma || '') + '?')) { don = null; man('home'); } }
+function huy() { if (confirm('Hủy đơn ' + (don.ma || '') + '?')) { dungDo(); don = null; man('home'); } }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 khoiDong();
