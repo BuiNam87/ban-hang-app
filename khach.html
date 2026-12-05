@@ -23,12 +23,14 @@ body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#0f766e;c
 #cho .logo{font-size:22vmin;line-height:1}
 #cho h1{font-size:9vmin;margin:4vmin 0 2vmin}
 #cho p{font-size:4.5vmin;opacity:.85;margin:0}
-#qr{background:#fff}
-#qr .lbl{font-size:4.5vmin;color:#64748b;font-weight:600}
-#qr .tien{font-size:12vmin;font-weight:800;color:#0f766e;line-height:1.1;margin:1vmin 0}
-#qr .ma{display:inline-block;background:#f0fdfa;color:#0f766e;border:2px solid #99f6e4;border-radius:999px;padding:.6vmin 4vmin;font-size:4.5vmin;font-weight:700}
-#qr img{width:min(82vmin,62vh);height:min(82vmin,62vh);margin:3vmin auto;display:block;border-radius:3vmin;border:1px solid #e5e7eb;padding:2vmin;background:#fff}
-#qr .tk{font-size:4vmin;color:#334155;line-height:1.5}
+/* QR: chữ cỡ theo cả rộng lẫn cao màn hình, ảnh QR chỉ lấy phần chiều cao còn lại -> không bao giờ che chữ */
+#qr{background:#fff;justify-content:flex-start;padding:3vh 4vw}
+#qr .lbl{font-size:min(4.5vw,3.2vh);color:#64748b;font-weight:600}
+#qr .tien{font-size:min(11vw,8vh);font-weight:800;color:#0f766e;line-height:1.1;margin:.5vh 0}
+#qr .ma{display:inline-block;background:#f0fdfa;color:#0f766e;border:2px solid #99f6e4;border-radius:999px;padding:.4vh 4vw;font-size:min(4.5vw,3.2vh);font-weight:700}
+#qr .anh{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;margin:2vh 0}
+#qr img{height:100%;max-height:100%;max-width:100%;aspect-ratio:1;object-fit:contain;border-radius:2vmin;border:1px solid #e5e7eb;padding:1.5vmin;background:#fff}
+#qr .tk{font-size:min(4vw,2.8vh);color:#334155;line-height:1.4}
 #qr .tk b{color:#0f172a}
 #qr .thieu{color:#c2410c}
 #ok{background:#f0fdf4}
@@ -64,7 +66,7 @@ body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#0f766e;c
   <div class="lbl" id="qLbl">Quét mã để thanh toán</div>
   <div class="tien" id="qTien"></div>
   <div class="ma" id="qMa"></div>
-  <img id="qImg" alt="Mã QR thanh toán">
+  <div class="anh"><img id="qImg" alt="Mã QR thanh toán"></div>
   <div class="tk"><b id="qNh"></b> · <b id="qStk"></b><br><span id="qTen"></span></div>
 </div>
 
