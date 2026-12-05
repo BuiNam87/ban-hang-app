@@ -3,7 +3,7 @@
  * Chỉ cache file của app (cùng domain); lệnh gọi Google Apps Script và ảnh QR luôn đi thẳng ra mạng.
  * Chiến lược: trả bản đã lưu ngay, đồng thời tải bản mới về cho lần mở sau.
  */
-const CACHE = 'ban-hang-v5';
+const CACHE = 'ban-hang-v6';
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

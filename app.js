@@ -102,7 +102,10 @@ function veSanPham() {
   capNhat();
 }
 
-function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k] || 0) + d); capNhat(); }
+function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k] || 0) + d); canLuuLai(); capNhat(); }
+/** Đơn đổi (số lượng / tài khoản) -> lần Xuất QR sau ghi đè lại trên sheet. */
+function canLuuLai() { if (don) { don.luu = null; don.daLuu = false; } }
+$('tk').addEventListener('change', canLuuLai);
 
 function capNhat() {
   var tong = 0;
@@ -125,6 +128,7 @@ function xuatQr() {
   veQr();
   $('qOk').hidden = true; $('qr').hidden = false;
   batDauDo();
+  luuDonHienTai().catch(function (e) { toast('Chưa lưu được đơn: ' + e.message); }); // lưu đơn ngay để bot khớp được tiền
 }
 /** Vẽ QR cho số tiền CÒN THIẾU (khách đã chuyển một phần thì QR tự đổi sang phần còn lại, giữ nguyên mã đơn). */
 function veQr() {
@@ -181,31 +185,39 @@ function xongThanhToan() {
     .catch(function (e) { b.disabled = false; $('qOkS').textContent = e.message; });
 }
 
-/* ---------- Lưu đơn (dùng chung cho nút Đã xong và tự lưu khi nhận tiền) ---------- */
-function luuDonHienTai() {
+/* ---------- Lưu đơn: lúc Xuất QR (server ghi đè nếu đã có), khi nhận đủ tiền, khi bấm Đã xong (xong = đã thu tay) ---------- */
+function luuDonHienTai(xong) {
   var d = don;
-  if (d.luu) return d.luu; // đang lưu dở -> dùng lại, không gửi trùng
+  if (d.luu && !xong) return d.luu; // đã lưu / đang lưu bản này -> dùng lại, không gửi trùng
   var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten] }; });
-  d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items } }).then(function (k) {
-    d.daLuu = true; hienThongKe(k.stats); return k;
-  }, function (e) {
-    d.luu = null;
-    if (/đã được lưu/.test(e.message)) { d.daLuu = true; return { ma: d.ma, tong: d.tong }; }
-    throw e;
-  });
-  return d.luu;
+  var luu = d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items, xong: !!xong } }).then(function (k) {
+    d.coTrenSheet = true;
+    if (d.luu === luu) d.daLuu = true;
+    hienThongKe(k.stats); return k;
+  }, function (e) { if (d.luu === luu) d.luu = null; throw e; });
+  return luu;
 }
 function veHome(msg) { dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg); }
 
 function daXong() {
   var b = $('btnXong'); b.disabled = true; b.textContent = 'Đang lưu…';
-  luuDonHienTai().then(function (k) {
+  luuDonHienTai(true).then(function (k) {
     b.disabled = false; b.textContent = '✓ Đã xong';
     veHome('Đã lưu đơn ' + k.ma + ' · ' + fmt(k.tong) + ' đ');
   }).catch(function (e) { b.disabled = false; b.textContent = '✓ Đã xong'; toast(e.message); });
 }
 
-function huy() { if (confirm('Hủy đơn ' + (don.ma || '') + '?')) { dungDo(); don = null; man('home'); } }
+/** Hủy: đơn đã lưu lúc xuất QR thì xóa trên sheet (server chặn nếu khách đã chuyển tiền). */
+function huy() {
+  var d = don;
+  if (!confirm('Hủy đơn ' + (d.ma || '') + '?')) return;
+  Promise.resolve(d.luu).catch(function () {}).then(function () {
+    return d.coTrenSheet ? api('huy', { ma: d.ma }) : null;
+  }).then(function (k) {
+    if (k) hienThongKe(k.stats);
+    if (don === d) veHome('Đã hủy đơn ' + d.ma);
+  }).catch(function (e) { toast(e.message); });
+}
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 khoiDong();
