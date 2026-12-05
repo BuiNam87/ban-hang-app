@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Màn hình khách</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://img.vietqr.io">
+<!--
+  Màn hình cho khách (điện thoại cũ đặt ở quầy): hỏi server vài giây/lần xem máy bán hàng đang xuất QR đơn nào.
+  - Có đơn: hiện QR to + số tiền (đã chuyển một phần thì hiện QR phần còn thiếu)
+  - Trả đủ: hiện "Thanh toán thành công" vài giây rồi về màn chờ
+  - Không có đơn: màn chờ "Xin chào quý khách"
+-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#0f766e;color:#0f172a;overflow:hidden;user-select:none}
+.man{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4vmin;text-align:center}
+#cho{background:linear-gradient(160deg,#0f766e,#14b8a6);color:#fff}
+#cho .logo{font-size:22vmin;line-height:1}
+#cho h1{font-size:9vmin;margin:4vmin 0 2vmin}
+#cho p{font-size:4.5vmin;opacity:.85;margin:0}
+#qr{background:#fff}
+#qr .lbl{font-size:4.5vmin;color:#64748b;font-weight:600}
+#qr .tien{font-size:12vmin;font-weight:800;color:#0f766e;line-height:1.1;margin:1vmin 0}
+#qr .ma{display:inline-block;background:#f0fdfa;color:#0f766e;border:2px solid #99f6e4;border-radius:999px;padding:.6vmin 4vmin;font-size:4.5vmin;font-weight:700}
+#qr img{width:min(82vmin,62vh);height:min(82vmin,62vh);margin:3vmin auto;display:block;border-radius:3vmin;border:1px solid #e5e7eb;padding:2vmin;background:#fff}
+#qr .tk{font-size:4vmin;color:#334155;line-height:1.5}
+#qr .tk b{color:#0f172a}
+#qr .thieu{color:#c2410c}
+#ok{background:#f0fdf4}
+.tick{width:40vmin;height:40vmin;border-radius:50%;background:#16a34a;color:#fff;font-size:24vmin;line-height:40vmin;box-shadow:0 0 0 5vmin #dcfce7;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#ok h1{font-size:8vmin;color:#15803d;margin:9vmin 0 2vmin}
+#ok .tien{font-size:10vmin;font-weight:800}
+#ok p{font-size:5vmin;color:#475569;margin:3vmin 0 0}
+@keyframes pop{0%{transform:scale(0)}}
+#pin{background:#f1f5f9}
+#pin input{width:min(80vw,320px);padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:18px;text-align:center;margin-top:12px}
+#pin button{width:min(80vw,320px);margin-top:12px;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;background:#0f766e;color:#fff}
+#pin p{color:#64748b;max-width:340px}
+.dot{position:fixed;right:3vmin;bottom:3vmin;width:2.2vmin;height:2.2vmin;min-width:8px;min-height:8px;border-radius:50%;background:#22c55e;opacity:.7}
+.dot.loi{background:#ef4444;opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="man" id="pin" hidden>
+  <h2>📺 Màn hình khách</h2>
+  <p id="pinMsg">Nhập mã PIN giống app bán hàng (chỉ hỏi 1 lần)</p>
+  <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Mã PIN">
+  <button onclick="luuPin()">Bắt đầu</button>
+</div>
+
+<div class="man" id="cho" hidden>
+  <div class="logo">🧾</div>
+  <h1>Xin chào quý khách</h1>
+  <p>Mã QR thanh toán sẽ hiện ở đây</p>
+</div>
+
+<div class="man" id="qr" hidden>
+  <div class="lbl" id="qLbl">Quét mã để thanh toán</div>
+  <div class="tien" id="qTien"></div>
+  <div class="ma" id="qMa"></div>
+  <img id="qImg" alt="Mã QR thanh toán">
+  <div class="tk"><b id="qNh"></b> · <b id="qStk"></b><br><span id="qTen"></span></div>
+</div>
+
+<div class="man" id="ok" hidden>
+  <div class="tick">✓</div>
+  <h1>Thanh toán thành công</h1>
+  <div class="tien" id="okTien"></div>
+  <p>Cảm ơn quý khách!</p>
+</div>
+
+<div class="dot" id="dot" hidden></div>
+
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyJHWINKR4S8ANnk0cqKGxvDwEJLRFLQcP7YYbkZsCMHXX4FPN0_2uKf8g8VwESufMm/exec';
+var CHU_KY = 2500;      // hỏi server mỗi 2,5 giây
+var GIU_OK = 8000;      // màn "thành công" giữ 8 giây
+var MO_LUC = Date.now();
+var daBaoXong = '';     // mã đơn đã hiện "thành công" (không hiện lại)
+var okDen = 0, qrDangHien = '', hen = null;
+
+function $(id) { return document.getElementById(id); }
+function fmt(n) { return Number(n).toLocaleString('vi-VN'); }
+function hien(id) { ['pin', 'cho', 'qr', 'ok'].forEach(function (k) { $(k).hidden = k !== id; }); }
+function qrUrl(m, tien) {
+  return 'https://img.vietqr.io/image/' + encodeURIComponent(m.nh) + '-' + encodeURIComponent(m.stk) +
+    '-qr_only.png?amount=' + tien + '&addInfo=' + encodeURIComponent(m.ma) + '&accountName=' + encodeURIComponent(m.ten);
+}
+
+/* ---- PIN: lưu trên máy, sai thì hỏi lại ---- */
+function hoiPin(msg) { clearTimeout(hen); hien('pin'); $('dot').hidden = true; if (msg) $('pinMsg').textContent = msg; $('pinInput').focus(); }
+function luuPin() {
+  var p = $('pinInput').value.trim();
+  if (!p) return;
+  localStorage.setItem('pin', p); $('pinInput').value = '';
+  batDau();
+}
+$('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') luuPin(); });
+
+/* ---- Vẽ theo dữ liệu server: { mh: {ma,tong,nh,stk,ten} | null, nhan } ---- */
+function ve(k) {
+  var mh = k.mh, nhan = Number(k.nhan) || 0;
+  if (Date.now() < okDen) return; // đang giữ màn thành công
+  if (mh && mh.tong > 0 && nhan >= mh.tong) {
+    if (daBaoXong !== mh.ma) { // vừa trả đủ -> chúc mừng
+      daBaoXong = mh.ma; okDen = Date.now() + GIU_OK; qrDangHien = '';
+      $('okTien').textContent = fmt(nhan) + ' đ'; hien('ok');
+      return;
+    }
+    mh = null; // đã chúc mừng rồi -> về màn chờ
+  }
+  if (!mh) { qrDangHien = ''; hien('cho'); taiLaiKhiRanh(); return; }
+  var con = mh.tong - nhan, khoa = mh.ma + '|' + con + '|' + mh.stk;
+  if (khoa !== qrDangHien) { // chỉ đổi ảnh khi đơn / số tiền đổi (tránh nháy)
+    qrDangHien = khoa;
+    $('qImg').src = qrUrl(mh, con);
+    $('qTien').textContent = fmt(con) + ' đ';
+    $('qMa').textContent = 'Nội dung: ' + mh.ma;
+    $('qLbl').textContent = nhan > 0 ? 'Đã nhận ' + fmt(nhan) + ' đ · quét để chuyển nốt' : 'Quét mã để thanh toán';
+    $('qLbl').className = 'lbl' + (nhan > 0 ? ' thieu' : '');
+    $('qNh').textContent = mh.nh; $('qStk').textContent = mh.stk; $('qTen').textContent = mh.ten;
+  }
+  hien('qr');
+}
+
+/* Màn chờ quá 6 tiếng -> tải lại trang để nhận bản mới của trang này */
+function taiLaiKhiRanh() { if (Date.now() - MO_LUC > 6 * 3600 * 1000) location.reload(); }
+
+/* ---- Hỏi server liên tục (chờ trả lời xong mới hẹn lần sau, không dồn lệnh) ---- */
+function hoi() {
+  clearTimeout(hen);
+  fetch(API, { method: 'POST', body: JSON.stringify({ pin: localStorage.getItem('pin') || '', action: 'manHinh' }), redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (k) {
+      if (!k.ok && k.loi === 'SAI_PIN') { localStorage.removeItem('pin'); hoiPin('Mã PIN không đúng, nhập lại'); return; }
+      $('dot').className = 'dot' + (k.ok ? '' : ' loi');
+      if (k.ok) ve(k);
+      hen = setTimeout(hoi, CHU_KY);
+    })
+    .catch(function () { $('dot').className = 'dot loi'; hen = setTimeout(hoi, CHU_KY * 2); }); // mất mạng: giữ màn cũ, thử lại
+}
+
+/* ---- Giữ màn hình luôn sáng (Chrome Android hỗ trợ) ---- */
+var khoaSang = null;
+function giuSang() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  navigator.wakeLock.request('screen').then(function (l) { khoaSang = l; }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') { giuSang(); if (localStorage.getItem('pin')) hoi(); }
+});
+/* Chạm màn hình -> toàn màn hình (ẩn thanh địa chỉ) */
+document.addEventListener('click', function () {
+  var d = document.documentElement;
+  if (!document.fullscreenElement && d.requestFullscreen && $('pin').hidden) d.requestFullscreen().catch(function () {});
+  giuSang();
+});
+
+function batDau() {
+  if (!localStorage.getItem('pin')) { hoiPin(); return; }
+  hien('cho'); $('dot').hidden = false; giuSang(); hoi();
+}
+batDau();
+</script>
+</body>
+</html>

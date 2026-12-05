@@ -152,7 +152,18 @@ function xuatQr() {
   veQr();
   $('qOk').hidden = true; $('qr').hidden = false;
   batDauDo();
+  baoManHinh(true);
   luuDonHienTai().catch(function (e) { toast('Chưa lưu được đơn: ' + e.message); }); // lưu đơn ngay để bot khớp được tiền
+}
+
+/** Màn hình khách (điện thoại cũ mở khach.html): báo đơn đang hiện QR, hoặc xóa khi xong / hủy / sửa đơn. */
+function baoManHinh(hien) {
+  if (!don || !don.ma) return;
+  if (!hien && !don.manHinh) return; // chưa từng hiện thì không cần xóa
+  don.manHinh = hien;
+  var t = DATA.tk[$('tk').value];
+  api('hienQr', { qr: hien ? { ma: don.ma, tong: don.tong, nh: t.nh, stk: t.stk, ten: t.ten } : null })
+    .catch(function () {}); // màn hình khách chỉ là phụ, lỗi mạng không làm phiền người bán
 }
 /** Vẽ QR cho số tiền CÒN THIẾU (khách đã chuyển một phần thì QR tự đổi sang phần còn lại, giữ nguyên mã đơn). */
 function veQr() {
@@ -163,7 +174,7 @@ function veQr() {
   $('qNh').textContent = t.nh; $('qStk').textContent = t.stk; $('qTen').textContent = t.ten;
   if (nhan > 0) hienCk('thieu', con);
 }
-function dongQr() { dungDo(); $('qr').hidden = true; }
+function dongQr() { dungDo(); $('qr').hidden = true; baoManHinh(false); }
 
 /* ---------- Dò thanh toán: bot Telegram báo giao dịch về server, app hỏi lại mỗi 3 giây ---------- */
 var doTT = null; // phiên dò đang chạy: { ma, tien, het, timer }
@@ -222,7 +233,8 @@ function luuDonHienTai(xong) {
   return luu;
 }
 function veHome(msg) {
-  if (canTaiLai) { location.reload(); return; } // có bản mới tải về lúc đang lập đơn
+  baoManHinh(false);
+  if (canTaiLai) { setTimeout(function () { location.reload(); }, 800); return; } // có bản mới tải về lúc đang lập đơn (đợi báo màn hình khách xong)
   dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg);
 }
 
