@@ -71,7 +71,7 @@ function khoiDong() {
 
 /* ---------- Tạo đơn ---------- */
 function taoDon() {
-  don = { ma: '', sl: {} };
+  don = { ma: '', sl: {}, gia: {} }; // gia: giá sửa riêng cho đơn này (theo tên SP), không có -> giá bảng
   $('ma').textContent = 'đang lấy mã…'; $('tk').value = 0;
   veSanPham(); man('form');
   layMa(don);
@@ -94,12 +94,36 @@ function veSanPham() {
     var r = document.createElement('div'); r.className = 'item';
     r.innerHTML = '<div><div class="ten"></div><div class="gia"></div></div><div class="step"><button>−</button><span>0</span><button>+</button></div><div class="tt">—</div>';
     r.querySelector('.ten').textContent = p.loai || p.nhom;
-    r.querySelector('.gia').textContent = fmt(p.gia) + ' đ';
+    r.querySelector('.gia').onclick = function () { suaGia(i); };
     var b = r.querySelectorAll('button');
     b[0].onclick = function () { doiSl(i, -1); }; b[1].onclick = function () { doiSl(i, 1); };
-    box.appendChild(r); dongSp.push(r);
+    box.appendChild(r); dongSp.push(r); hienGia(i);
   });
   capNhat();
+}
+
+/* ---------- Giá không cố định: chạm vào giá để sửa riêng cho đơn này ---------- */
+function giaCua(p) { return (don && don.gia[p.ten]) || p.gia; }
+function hienGia(i) {
+  var p = DATA.sp[i], o = dongSp[i].querySelector('.gia'), g = giaCua(p);
+  o.textContent = fmt(g) + ' đ ✎';
+  o.classList.toggle('doi', g !== p.gia); // khác giá bảng -> tô màu cho dễ thấy
+}
+function suaGia(i) {
+  var p = DATA.sp[i], o = dongSp[i].querySelector('.gia');
+  if (o.querySelector('input')) return;
+  o.innerHTML = '<input type="text" inputmode="numeric" enterkeyhint="done">';
+  var inp = o.firstChild; inp.value = giaCua(p); inp.focus(); inp.select();
+  inp.onclick = function (e) { e.stopPropagation(); };
+  inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); };
+  inp.onblur = function () {
+    var cu = giaCua(p), moi = Number(String(inp.value).replace(/\D/g, '')); // "1.350.000" -> 1350000
+    if (moi > 0 && moi !== cu) {
+      if (moi === p.gia) delete don.gia[p.ten]; else don.gia[p.ten] = moi;
+      canLuuLai();
+    }
+    hienGia(i); capNhat();
+  };
 }
 
 function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k] || 0) + d); canLuuLai(); capNhat(); }
@@ -110,7 +134,7 @@ $('tk').addEventListener('change', canLuuLai);
 function capNhat() {
   var tong = 0;
   DATA.sp.forEach(function (p, i) {
-    var sl = don.sl[p.ten] || 0, tt = sl * p.gia, r = dongSp[i]; tong += tt;
+    var sl = don.sl[p.ten] || 0, tt = sl * giaCua(p), r = dongSp[i]; tong += tt;
     r.querySelector('.step span').textContent = sl;
     r.querySelector('.tt').textContent = tt ? fmt(tt) : '—';
     r.classList.toggle('on', sl > 0);
@@ -189,7 +213,7 @@ function xongThanhToan() {
 function luuDonHienTai(xong) {
   var d = don;
   if (d.luu && !xong) return d.luu; // đã lưu / đang lưu bản này -> dùng lại, không gửi trùng
-  var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten] }; });
+  var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten], gia: d.gia[p.ten] || p.gia }; });
   var luu = d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items, xong: !!xong } }).then(function (k) {
     d.coTrenSheet = true;
     if (d.luu === luu) d.daLuu = true;
