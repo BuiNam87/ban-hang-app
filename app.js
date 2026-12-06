@@ -166,7 +166,7 @@ $('tk').addEventListener('change', function () { canLuuLai(); nhoDon(); });
  * Thiếu 1 trong 2 thì cứ gõ thêm: đơn trả xong, server tự bổ sung vào khách đó. */
 var tuDien = ''; // ô đang do app tự điền: 'ten' | 'sdt' (gõ lại ô nguồn thì ô này được thay theo)
 function boDau(s) {
-  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 function dienKhach(nguon) {
   if (!don) return;
