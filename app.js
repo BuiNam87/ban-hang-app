@@ -58,13 +58,17 @@ function khoiDong() {
   $('manChinh').hidden = false;
   var cache = localStorage.getItem('data');
   if (cache) { apDungDuLieu(JSON.parse(cache)); khoiPhucDon(); }
+  taiDuLieu(!!cache);
+}
+/** Tải bảng giá (kèm tồn kho) + tài khoản + khách từ server; gọi lúc mở app và sau mỗi đơn xong / hủy. */
+function taiDuLieu(coCache) {
   api('init').then(function (k) {
-    var d = { sp: k.sp, tk: k.tk, stats: k.stats };
+    var d = { sp: k.sp, tk: k.tk, stats: k.stats, kh: k.kh || [] };
     localStorage.setItem('data', JSON.stringify(d));
-    if (!don) { apDungDuLieu(d); khoiPhucDon(); } else { DATA.tk = d.tk; hienThongKe(d.stats); }
+    if (!don) { apDungDuLieu(d); khoiPhucDon(); } else { DATA.tk = d.tk; DATA.kh = d.kh; hienThongKe(d.stats); }
     if (!k.sp.length) toast('Chưa có sản phẩm ở sheet BangGia');
   }).catch(function (e) {
-    if (cache) return; // có dữ liệu cũ thì vẫn dùng được, lỗi mạng tạm thời bỏ qua
+    if (coCache) return; // có dữ liệu cũ thì vẫn dùng được, lỗi mạng tạm thời bỏ qua
     if (e.message.indexOf('PIN') >= 0) { localStorage.removeItem('pin'); hoiPin(e.message); } else toast(e.message);
   });
 }
@@ -72,15 +76,16 @@ function khoiDong() {
 /* ---------- Nhớ đơn đang làm dở trên máy: F5 / tắt app mở lại vẫn còn đơn để Hủy hoặc thu tiền tiếp ---------- */
 function nhoDon() {
   if (!don) { localStorage.removeItem('donDo'); return; }
-  localStorage.setItem('donDo', JSON.stringify({ ma: don.ma, sl: don.sl, gia: don.gia, tk: $('tk').value,
+  localStorage.setItem('donDo', JSON.stringify({ ma: don.ma, sl: don.sl, gia: don.gia, kh: don.kh, tk: $('tk').value,
     coTrenSheet: !!don.coTrenSheet, daNhan: don.daNhan || 0, qr: !$('qr').hidden }));
 }
 function khoiPhucDon() {
   var s = localStorage.getItem('donDo');
   if (don || !s || !DATA) return;
   var o = JSON.parse(s);
-  don = { ma: o.ma || '', sl: o.sl || {}, gia: o.gia || {}, coTrenSheet: o.coTrenSheet, daNhan: o.daNhan };
+  don = { ma: o.ma || '', sl: o.sl || {}, gia: o.gia || {}, kh: o.kh || { ten: '', sdt: '' }, coTrenSheet: o.coTrenSheet, daNhan: o.daNhan };
   if (o.tk < DATA.tk.length) $('tk').value = o.tk;
+  $('khSdt').value = don.kh.sdt; $('khTen').value = don.kh.ten;
   $('ma').textContent = don.ma || 'đang lấy mã…';
   veSanPham(); man('form');
   if (!don.ma) layMa(don);
@@ -90,8 +95,9 @@ function khoiPhucDon() {
 
 /* ---------- Tạo đơn ---------- */
 function taoDon() {
-  don = { ma: '', sl: {}, gia: {} }; // gia: giá sửa riêng cho đơn này (theo tên SP), không có -> giá bảng
+  don = { ma: '', sl: {}, gia: {}, kh: { ten: '', sdt: '' } }; // gia: giá sửa riêng cho đơn này (theo tên SP), không có -> giá bảng
   $('ma').textContent = 'đang lấy mã…'; $('tk').value = 0;
+  $('khSdt').value = ''; $('khTen').value = '';
   veSanPham(); man('form');
   layMa(don);
 }
@@ -113,6 +119,10 @@ function veSanPham() {
     var r = document.createElement('div'); r.className = 'item';
     r.innerHTML = '<div><div class="ten"></div><div class="gia"></div></div><div class="step"><button>−</button><span>0</span><button>+</button></div><div class="tt">—</div>';
     r.querySelector('.ten').textContent = p.loai || p.nhom;
+    if (p.ton !== null && p.ton !== undefined) { // có theo dõi kho -> hiện "còn X", hết hàng tô đỏ (vẫn cho bán)
+      var t = document.createElement('span'); t.className = 'ton' + (p.ton <= 0 ? ' het' : '');
+      t.textContent = p.ton <= 0 ? 'hết hàng' : 'còn ' + p.ton; r.querySelector('.ten').appendChild(t);
+    }
     r.querySelector('.gia').onclick = function () { suaGia(i); };
     var b = r.querySelectorAll('button');
     b[0].onclick = function () { doiSl(i, -1); }; b[1].onclick = function () { doiSl(i, 1); };
@@ -149,6 +159,21 @@ function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k
 /** Đơn đổi (số lượng / tài khoản) -> lần Xuất QR sau ghi đè lại trên sheet. */
 function canLuuLai() { if (don) { don.luu = null; don.daLuu = false; } }
 $('tk').addEventListener('change', function () { canLuuLai(); nhoDon(); });
+
+/* ---------- Khách hàng: gõ SĐT khách cũ -> tự điền tên (danh sách lấy từ sheet KhachHang lúc init) ---------- */
+var tenTuDien = false; // tên đang hiện là do app tự điền (gõ SĐT khác thì thay được)
+$('khSdt').addEventListener('input', function () {
+  if (!don) return;
+  var sdt = this.value.replace(/\D/g, ''), cu = ((DATA && DATA.kh) || []).filter(function (k) { return k[0] === sdt; })[0];
+  don.kh.sdt = this.value.trim();
+  if (cu && (!$('khTen').value || tenTuDien)) { $('khTen').value = cu[1]; don.kh.ten = cu[1]; tenTuDien = true; }
+  else if (!cu && tenTuDien) { $('khTen').value = ''; don.kh.ten = ''; tenTuDien = false; }
+  canLuuLai(); nhoDon();
+});
+$('khTen').addEventListener('input', function () {
+  if (!don) return;
+  don.kh.ten = this.value.trim(); tenTuDien = false; canLuuLai(); nhoDon();
+});
 
 function capNhat() {
   var tong = 0;
@@ -245,7 +270,7 @@ function luuDonHienTai(xong) {
   var d = don;
   if (d.luu && !xong) return d.luu; // đã lưu / đang lưu bản này -> dùng lại, không gửi trùng
   var items = DATA.sp.filter(function (p) { return d.sl[p.ten] > 0; }).map(function (p) { return { ten: p.ten, sl: d.sl[p.ten], gia: d.gia[p.ten] || p.gia }; });
-  var luu = d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items, xong: !!xong } }).then(function (k) {
+  var luu = d.luu = api('luu', { don: { ma: d.ma, tk: DATA.tk[$('tk').value].goiNho, items: items, kh: d.kh, xong: !!xong } }).then(function (k) {
     d.coTrenSheet = true; if (don === d) nhoDon();
     if (d.luu === luu) d.daLuu = true;
     hienThongKe(k.stats); return k;
@@ -256,6 +281,7 @@ function veHome(msg) {
   baoManHinh(false); localStorage.removeItem('donDo'); // đơn đã xong / hủy -> không mở lại nữa
   if (canTaiLai) { setTimeout(function () { location.reload(); }, 800); return; } // có bản mới tải về lúc đang lập đơn (đợi báo màn hình khách xong)
   dungDo(); $('qr').hidden = true; $('qOk').hidden = true; don = null; man('home'); if (msg) toast(msg);
+  taiDuLieu(true); // cập nhật tồn kho + danh sách khách sau đơn vừa xong
 }
 
 function daXong() {

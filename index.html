@@ -34,6 +34,8 @@ body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#f1f5f9;c
 .ten{font-weight:600}.gia{font-size:13px;color:#64748b;margin-top:2px;cursor:pointer}
 .gia.doi{color:#c2410c;font-weight:600}
 .item>div:first-child{min-width:0}
+.ton{font-size:12px;color:#64748b;font-weight:400;margin-left:6px;white-space:nowrap}.ton.het{color:#dc2626;font-weight:600}
+.kh{display:flex;gap:8px}.kh input{flex:1;min-width:0}
 .gia input{width:100%;max-width:120px;padding:6px 8px;margin:0;font-size:15px;border-color:#0f766e}
 .step{display:flex;align-items:center;background:#f1f5f9;border-radius:10px}
 .step button{width:40px;height:40px;border:0;background:none;font-size:22px;color:#0f766e}
@@ -84,6 +86,9 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
 
     <div id="form" hidden>
       <div class="card ma"><div><div class="lbl">Mã đơn hàng</div><b id="ma"></b></div><button class="btn btn-ghost" onclick="huy()">Hủy</button></div>
+      <div class="card"><div class="lbl">Khách hàng (không bắt buộc)</div>
+        <div class="kh"><input id="khSdt" type="tel" inputmode="tel" autocomplete="off" placeholder="Số điện thoại">
+          <input id="khTen" type="text" autocomplete="off" placeholder="Tên khách"></div></div>
       <div class="card"><div class="lbl">Thiết bị</div><div id="ds"></div></div>
       <div class="card"><div class="lbl">Nhận tiền vào tài khoản</div><select id="tk"></select></div>
       <div class="bar"><div class="in"><div class="sum"><div class="lbl">Thành tiền</div><div id="tong">0 đ</div></div>
