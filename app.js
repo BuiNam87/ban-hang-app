@@ -49,6 +49,7 @@ function apDungDuLieu(d) {
   if (cu && cu < d.tk.length) sel.value = cu;
   $('btnTao').disabled = !d.sp.length || !d.tk.length;
   if (d.stats) hienThongKe(d.stats);
+  veDsKhach();
   d.tk.forEach(function (t) { new Image().src = qrUrl(t, 0, ''); }); // làm nóng kết nối tới vietqr
 }
 function hienThongKe(s) { $('stats').textContent = 'Hôm nay: ' + s.soDon + ' đơn · ' + fmt(s.tong) + ' đ'; }
@@ -65,7 +66,7 @@ function taiDuLieu(coCache) {
   api('init').then(function (k) {
     var d = { sp: k.sp, tk: k.tk, stats: k.stats, kh: k.kh || [] };
     localStorage.setItem('data', JSON.stringify(d));
-    if (!don) { apDungDuLieu(d); khoiPhucDon(); } else { DATA.tk = d.tk; DATA.kh = d.kh; hienThongKe(d.stats); }
+    if (!don) { apDungDuLieu(d); khoiPhucDon(); } else { DATA.tk = d.tk; DATA.kh = d.kh; hienThongKe(d.stats); veDsKhach(); }
     if (!k.sp.length) toast('Chưa có sản phẩm ở sheet BangGia');
   }).catch(function (e) {
     if (coCache) return; // có dữ liệu cũ thì vẫn dùng được, lỗi mạng tạm thời bỏ qua
@@ -97,7 +98,7 @@ function khoiPhucDon() {
 function taoDon() {
   don = { ma: '', sl: {}, gia: {}, kh: { ten: '', sdt: '' } }; // gia: giá sửa riêng cho đơn này (theo tên SP), không có -> giá bảng
   $('ma').textContent = 'đang lấy mã…'; $('tk').value = 0;
-  $('khSdt').value = ''; $('khTen').value = '';
+  $('khSdt').value = ''; $('khTen').value = ''; tuDien = '';
   veSanPham(); man('form');
   layMa(don);
 }
@@ -160,20 +161,32 @@ function doiSl(i, d) { var k = DATA.sp[i].ten; don.sl[k] = Math.max(0, (don.sl[k
 function canLuuLai() { if (don) { don.luu = null; don.daLuu = false; } }
 $('tk').addEventListener('change', function () { canLuuLai(); nhoDon(); });
 
-/* ---------- Khách hàng: gõ SĐT khách cũ -> tự điền tên (danh sách lấy từ sheet KhachHang lúc init) ---------- */
-var tenTuDien = false; // tên đang hiện là do app tự điền (gõ SĐT khác thì thay được)
-$('khSdt').addEventListener('input', function () {
+/* ---------- Khách hàng: gõ SĐT khách cũ -> tự điền tên; gõ tên khách cũ -> tự điền SĐT ----------
+ * DATA.kh = [[sdt, ten]] lấy từ sheet KhachHang lúc init (có thể thiếu 1 trong 2).
+ * Thiếu 1 trong 2 thì cứ gõ thêm: đơn trả xong, server tự bổ sung vào khách đó. */
+var tuDien = ''; // ô đang do app tự điền: 'ten' | 'sdt' (gõ lại ô nguồn thì ô này được thay theo)
+function boDau(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function dienKhach(nguon) {
   if (!don) return;
-  var sdt = this.value.replace(/\D/g, ''), cu = ((DATA && DATA.kh) || []).filter(function (k) { return k[0] === sdt; })[0];
-  don.kh.sdt = this.value.trim();
-  if (cu && (!$('khTen').value || tenTuDien)) { $('khTen').value = cu[1]; don.kh.ten = cu[1]; tenTuDien = true; }
-  else if (!cu && tenTuDien) { $('khTen').value = ''; don.kh.ten = ''; tenTuDien = false; }
+  var sdt = $('khSdt').value.replace(/\D/g, ''), ten = boDau($('khTen').value), ds = (DATA && DATA.kh) || [];
+  var laSdt = nguon === 'sdt', dich = laSdt ? 'khTen' : 'khSdt', loai = laSdt ? 'ten' : 'sdt';
+  var tim = ds.filter(function (k) { return laSdt ? (sdt && k[0] === sdt && k[1]) : (ten && boDau(k[1]) === ten && k[0]); });
+  if (tuDien === nguon) tuDien = ''; // người dùng sửa ô đã tự điền -> thành của họ
+  var gt = tim.length === 1 ? tim[0][laSdt ? 1 : 0] : ''; // trùng tên nhiều khách -> không đoán
+  if (gt && (!$(dich).value || tuDien === loai)) { $(dich).value = gt; tuDien = loai; }
+  else if (!gt && tuDien === loai) { $(dich).value = ''; tuDien = ''; }
+  don.kh = { sdt: $('khSdt').value.trim(), ten: $('khTen').value.trim() };
   canLuuLai(); nhoDon();
-});
-$('khTen').addEventListener('input', function () {
-  if (!don) return;
-  don.kh.ten = this.value.trim(); tenTuDien = false; canLuuLai(); nhoDon();
-});
+}
+$('khSdt').addEventListener('input', function () { dienKhach('sdt'); });
+$('khTen').addEventListener('input', function () { dienKhach('ten'); });
+/** Gợi ý tên khách cũ khi gõ ô Tên. */
+function veDsKhach() {
+  $('dsKhach').innerHTML = ((DATA && DATA.kh) || []).filter(function (k) { return k[1]; })
+    .map(function (k) { var o = document.createElement('option'); o.value = k[1]; if (k[0]) o.label = k[0]; return o.outerHTML; }).join('');
+}
 
 function capNhat() {
   var tong = 0;

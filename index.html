@@ -88,7 +88,8 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
       <div class="card ma"><div><div class="lbl">Mã đơn hàng</div><b id="ma"></b></div><button class="btn btn-ghost" onclick="huy()">Hủy</button></div>
       <div class="card"><div class="lbl">Khách hàng (không bắt buộc)</div>
         <div class="kh"><input id="khSdt" type="tel" inputmode="tel" autocomplete="off" placeholder="Số điện thoại">
-          <input id="khTen" type="text" autocomplete="off" placeholder="Tên khách"></div></div>
+          <input id="khTen" type="text" autocomplete="off" placeholder="Tên khách" list="dsKhach"></div>
+        <datalist id="dsKhach"></datalist></div>
       <div class="card"><div class="lbl">Thiết bị</div><div id="ds"></div></div>
       <div class="card"><div class="lbl">Nhận tiền vào tài khoản</div><select id="tk"></select></div>
       <div class="bar"><div class="in"><div class="sum"><div class="lbl">Thành tiền</div><div id="tong">0 đ</div></div>
