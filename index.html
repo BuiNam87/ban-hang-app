@@ -76,7 +76,11 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
 input.sai{border:2px solid #dc2626;background:#fef2f2}
 .kph{padding:10px 0;border-bottom:1px solid #f1f5f9;cursor:pointer}.kph:last-child{border:0}
 .kph b{color:#15803d}.kph.xuat b{color:#c2410c}.kk{font-size:12px;margin-left:8px;color:#64748b}.km{color:#334155}
-.kdd{margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;max-height:340px;overflow:auto}.kdd .kph{padding:10px 12px}
+.ksua{background:#fffbeb;border:2px solid #f59e0b;box-shadow:0 6px 18px rgba(245,158,11,.18);margin-bottom:6px}
+.ksuaT{font-weight:700;color:#b45309;font-size:15px}.ksua input{border:2px solid #fbbf24;margin-top:8px}
+.kchia{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:14px 0}
+.kchia:before,.kchia:after{content:'';flex:1;height:2px;background:#cbd5e1}
+.kdd{margin-top:6px;border:1px solid #fcd34d;border-radius:10px;max-height:340px;overflow:auto;background:#fff}.kdd .kph{padding:10px 12px;border-bottom:2px solid #cbd5e1}
 .kpop{background:#fff;border-radius:20px;width:100%;max-width:420px;padding:22px 18px 18px;max-height:90vh;overflow:auto;text-align:center;animation:hien .25s ease}
 .kpi{width:64px;height:64px;border-radius:50%;margin:0 auto;font-size:34px;line-height:64px;font-weight:700;color:#fff;background:#16a34a;box-shadow:0 0 0 10px #dcfce7}
 .kpi.sai{background:#dc2626;box-shadow:0 0 0 10px #fee2e2}
@@ -120,9 +124,10 @@ input.sai{border:2px solid #dc2626;background:#fef2f2}
       <div class="card ma"><div><div class="lbl" id="kLbl">Phiếu mới</div><b id="kMa">Nhập / xuất kho</b></div>
         <div><button class="btn btn-ghost" id="kBoSua" onclick="khoBoSua()" hidden>✕ Thoát sửa</button>
         <button class="btn btn-ghost" id="kThoat" onclick="khoThoat()">‹ Về</button></div></div>
-      <div class="card"><div class="lbl">Sửa / hủy phiếu cũ</div>
+      <div class="card ksua"><div class="ksuaT">✏️ Sửa / hủy phiếu cũ</div>
         <input id="kTimPhieu" type="search" autocomplete="off" enterkeyhint="search" placeholder="🔍 Gõ mã phiếu (VD NK0005 hoặc 5), món, người…">
         <div class="kdd" id="kPhieu" hidden></div></div>
+      <div class="kchia">hoặc tạo phiếu mới</div>
       <div class="card">
         <div class="seg" id="kKieu"><button data-k="nhap" class="on">⬇ Nhập kho</button><button data-k="xuat">⬆ Xuất kho</button></div>
         <div class="lbl lbl2">Người thực hiện (bắt buộc)</div><input id="kNguoi" type="text" autocomplete="off" placeholder="Tên người nhập / xuất">
