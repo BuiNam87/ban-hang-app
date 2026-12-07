@@ -78,6 +78,9 @@ input.sai{border:2px solid #dc2626;background:#fef2f2}
 .kph b{color:#15803d}.kph.xuat b{color:#c2410c}.kk{font-size:12px;margin-left:8px;color:#64748b}.km{color:#334155}
 .ksua{background:#fffbeb;border:2px solid #f59e0b;box-shadow:0 6px 18px rgba(245,158,11,.18);margin-bottom:6px}
 .ksuaT{font-weight:700;color:#b45309;font-size:15px}.ksua input{border:2px solid #fbbf24;margin-top:8px}
+.kloc{display:flex;gap:8px;margin-top:8px}.kloc .seg{flex:1.3;gap:4px}.kloc select{flex:1;margin:0;padding:8px;border:2px solid #fbbf24;font-size:14px}
+.segl button{padding:8px 2px;font-size:14px;border-width:2px}.segl button.on{border-color:#b45309;background:#fff;color:#b45309}
+.ktl{margin-top:8px;padding:8px 10px;background:#fff;border-radius:10px;font-size:14px;font-weight:700;color:#b45309}
 .kchia{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:14px 0}
 .kchia:before,.kchia:after{content:'';flex:1;height:2px;background:#cbd5e1}
 .kdd{margin-top:6px;border:1px solid #fcd34d;border-radius:10px;max-height:340px;overflow:auto;background:#fff}.kdd .kph{padding:10px 12px;border-bottom:2px solid #cbd5e1}
@@ -126,6 +129,9 @@ input.sai{border:2px solid #dc2626;background:#fef2f2}
         <button class="btn btn-ghost" id="kThoat" onclick="khoThoat()">‹ Về</button></div></div>
       <div class="card ksua"><div class="ksuaT">✏️ Sửa / hủy phiếu cũ</div>
         <input id="kTimPhieu" type="search" autocomplete="off" enterkeyhint="search" placeholder="🔍 Gõ mã phiếu (VD NK0005 hoặc 5), món, người…">
+        <div class="kloc"><div class="seg segl" id="kLocKieu"><button data-l="" class="on">Tất cả</button><button data-l="Nhập">Nhập</button><button data-l="Xuất">Xuất</button></div>
+          <select id="kLocMon"><option value="">Mọi món</option></select></div>
+        <div class="ktl" id="kTongLoc" hidden></div>
         <div class="kdd" id="kPhieu" hidden></div></div>
       <div class="kchia">hoặc tạo phiếu mới</div>
       <div class="card">

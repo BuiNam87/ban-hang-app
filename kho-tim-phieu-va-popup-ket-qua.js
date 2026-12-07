@@ -1,6 +1,7 @@
 /**
  * Màn hình Kho — phần phụ (dùng biến / hàm của kho.js, app.js):
  *  - Ô tìm phiếu cũ để sửa / hủy: gõ mã (NK0005, hoặc chỉ "5"), tên món, người… -> danh sách thả xuống, chạm để mở.
+ *  - Lọc phiếu: Tất cả / Nhập / Xuất + chọn món -> danh sách luôn hiện + tổng SL nhập / xuất của món đó.
  *  - Popup kết quả sau khi ghi / sửa / hủy: bảng Món | SL | Tồn trước → sau; lỗi thì liệt kê từng lỗi.
  */
 var K_TOI_DA = 8; // số phiếu hiện khi chưa gõ gì
@@ -9,22 +10,57 @@ var K_TOI_DA = 8; // số phiếu hiện khi chưa gõ gì
 function chuoiTimPhieu(p) {
   return boDau([p.ma, p.ma.replace(/^(NK|XK)0*/, ''), p.kieu, p.tg, p.nguoi].concat(p.mon.map(function (x) { return x.nhan; })).join(' '));
 }
+/* ---------- Lọc phiếu: Nhập / Xuất + theo món (chạy trên máy, từ KHO.phieu) ---------- */
+var kLoc = { kieu: '', mon: '' }; // '' = tất cả
+function dangLoc() { return !!(kLoc.kieu || kLoc.mon); }
+/** Ô chọn món: dựng lại khi danh sách món đổi, giữ món đang chọn. */
+function veChonMon() {
+  var s = $('kLocMon'), ds = KHO.sp.map(function (m) { return m.nhan; });
+  if (s.getAttribute('data-ds') === ds.join('\n')) return;
+  s.innerHTML = '<option value="">Mọi món</option>';
+  ds.forEach(function (n) { var o = oChu('option', '', n.replace(' | ', ' ')); o.value = n; s.appendChild(o); });
+  s.setAttribute('data-ds', ds.join('\n'));
+  if (ds.indexOf(kLoc.mon) < 0) kLoc.mon = '';
+  s.value = kLoc.mon;
+}
+/** Dòng tổng khi đang lọc: số phiếu + tổng SL nhập / xuất của món đang chọn. */
+function veTongLoc(ds) {
+  var e = $('kTongLoc'); e.hidden = !dangLoc();
+  if (e.hidden) return;
+  var s = ds.length + ' phiếu', n = 0, x = 0;
+  if (kLoc.mon) {
+    ds.forEach(function (p) {
+      p.mon.forEach(function (m) { if (m.nhan === kLoc.mon) { if (p.kieu === 'Xuất') x += m.sl; else n += m.sl; } });
+    });
+    s = kLoc.mon.replace(' | ', ' ') + ': ' + (kLoc.kieu !== 'Xuất' ? 'nhập ' + n : '') + (kLoc.kieu ? '' : ' · ') +
+      (kLoc.kieu !== 'Nhập' ? 'xuất ' + x : '') + ' · ' + s;
+  }
+  e.textContent = s + (KHO.phieu.length >= 200 ? ' (trong 200 phiếu gần nhất)' : '');
+}
 function vePhieuKho() {
   var box = $('kPhieu'), q = boDau($('kTimPhieu').value.trim());
   box.innerHTML = '';
   if (!KHO) return;
-  var ds = KHO.phieu.filter(function (p) { return !q || chuoiTimPhieu(p).indexOf(q) >= 0; });
+  veChonMon();
+  var ds = KHO.phieu.filter(function (p) {
+    return (!q || chuoiTimPhieu(p).indexOf(q) >= 0) && (!kLoc.kieu || p.kieu === kLoc.kieu) &&
+      (!kLoc.mon || p.mon.some(function (m) { return m.nhan === kLoc.mon; }));
+  });
+  veTongLoc(ds);
   var het = ds.length;
-  ds = ds.slice(0, q ? 30 : K_TOI_DA);
+  ds = ds.slice(0, q || dangLoc() ? 30 : K_TOI_DA);
   if (!ds.length) {
     box.innerHTML = '<div class="kph gia">' + (KHO.phieu.length ? 'Không có phiếu nào khớp' : 'Chưa có phiếu nào') + '</div>';
   }
+  if (dangLoc() && document.activeElement !== $('kTimPhieu')) box.hidden = false; // đang lọc: luôn hiện danh sách
   ds.forEach(function (p) {
     var r = document.createElement('div'); r.className = 'kph' + (p.kieu === 'Xuất' ? ' xuat' : '');
     r.innerHTML = '<div><b></b><span class="kk"></span></div><div class="gia km"></div>';
     r.querySelector('b').textContent = p.ma;
     r.querySelector('.kk').textContent = p.kieu + ' · ' + p.tg + ' · ' + p.nguoi;
-    r.querySelector('.km').textContent = p.mon.map(function (x) { return x.nhan.replace(' | ', ' ') + ' ×' + x.sl; }).join(', ');
+    // lọc theo món: món đó lên đầu
+    var mon = kLoc.mon ? p.mon.slice().sort(function (a, b) { return (b.nhan === kLoc.mon) - (a.nhan === kLoc.mon); }) : p.mon;
+    r.querySelector('.km').textContent = mon.map(function (x) { return x.nhan.replace(' | ', ' ') + ' ×' + x.sl; }).join(', ');
     // mousedown (trước blur của ô tìm) để chạm 1 lần là mở được
     r.onmousedown = function (e) { e.preventDefault(); chonPhieu(p); };
     box.appendChild(r);
@@ -36,12 +72,20 @@ function vePhieuKho() {
   }
 }
 function chonPhieu(p) {
-  $('kTimPhieu').value = ''; $('kPhieu').hidden = true; $('kTimPhieu').blur();
+  $('kTimPhieu').value = ''; $('kTimPhieu').blur(); $('kPhieu').hidden = !dangLoc();
   moPhieuKho(p);
 }
 $('kTimPhieu').addEventListener('focus', function () { vePhieuKho(); $('kPhieu').hidden = false; });
 $('kTimPhieu').addEventListener('input', function () { vePhieuKho(); $('kPhieu').hidden = false; });
-$('kTimPhieu').addEventListener('blur', function () { $('kPhieu').hidden = true; });
+$('kTimPhieu').addEventListener('blur', function () { $('kPhieu').hidden = !dangLoc(); });
+[].forEach.call($('kLocKieu').children, function (b) {
+  b.onclick = function () {
+    kLoc.kieu = b.getAttribute('data-l');
+    [].forEach.call($('kLocKieu').children, function (x) { x.classList.toggle('on', x === b); });
+    vePhieuKho(); $('kPhieu').hidden = !dangLoc();
+  };
+});
+$('kLocMon').addEventListener('change', function () { kLoc.mon = $('kLocMon').value; vePhieuKho(); $('kPhieu').hidden = !dangLoc(); });
 $('kTimPhieu').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !KHO) return;
   var q = $('kTimPhieu').value.trim().toUpperCase().replace(/^PN(?=\d)/, 'NK').replace(/^PX(?=\d)/, 'XK'), qd = boDau(q);
