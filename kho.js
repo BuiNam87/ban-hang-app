@@ -3,7 +3,7 @@
  *  - PIN kho (quyền 'kho') chỉ thấy màn này; PIN bán hàng (chủ) vào từ nút "📦 Nhập / xuất kho" ở màn chính.
  *  - Chọn món + SL ngay trên máy, chỉ gọi server khi bấm Ghi phiếu (khoGhi) / Lưu sửa / Hủy phiếu (khoSua).
  *  - Mỗi lần bấm gửi kèm id: mạng chập chờn bấm lại cũng không ghi trùng (server nhớ id).
- *  - Phiếu gần đây: chạm 1 phiếu để mở ra sửa SL / bỏ món / hủy cả phiếu.
+ *  - Tìm phiếu cũ + popup kết quả: kho-tim-phieu-va-popup-ket-qua.js (vePhieuKho, hienKetQua).
  */
 var KHO = null;  // { sp: [{nhan, nhom, loai, ton}], phieu: [{ma, kieu, tg, nguoi, mon: [{nhan, sl, ghiChu}]}] }
 var kp = null;   // phiếu đang làm: { kieu, sl: {nhan: n}, sua: null | {ma, cu: {nhan: n}, gc: {nhan: ghiChu}, gcGop}, id, dangGui }
@@ -66,21 +66,6 @@ function veMonKho() {
   });
   locMon(); capNhatKho();
 }
-function vePhieuKho() {
-  var box = $('kPhieu'); box.innerHTML = '';
-  if (!KHO.phieu.length) { box.innerHTML = '<div class="gia">Chưa có phiếu nào</div>'; return; }
-  KHO.phieu.forEach(function (p) {
-    var r = document.createElement('div'); r.className = 'kph' + (p.kieu === 'Xuất' ? ' xuat' : '');
-    r.innerHTML = '<div><b></b><span class="kk"></span></div><div class="gia"></div><div class="gia km"></div>';
-    r.querySelector('b').textContent = p.ma;
-    r.querySelector('.kk').textContent = p.kieu;
-    r.querySelector('.gia').textContent = p.tg + ' · ' + p.nguoi;
-    r.querySelector('.km').textContent = p.mon.map(function (x) { return x.nhan.replace(' | ', ' ') + ' ×' + x.sl; }).join(', ');
-    r.onclick = function () { moPhieuKho(p); };
-    box.appendChild(r);
-  });
-}
-
 /* ---------- Số lượng + kiểm tra ngay trên máy ---------- */
 function datSl(nhan, n, dangGo) {
   kp.sl[nhan] = Math.max(0, Math.min(n, 99999)); kp.id = null; // nội dung đổi -> lần gửi sau là phiếu mới
@@ -152,7 +137,7 @@ function guiKho(huy) {
     p.dangGui = false; $('kHuy').disabled = false;
     luuKho(k);
     if (kp === p) khoMoi();
-    hienKetQua(k.msg, true);
+    hienKetQua(k, true);
   }).catch(function (e) {
     p.dangGui = false; $('kHuy').disabled = false; capNhatKho();
     hienKetQua(e.message, false);
@@ -160,12 +145,6 @@ function guiKho(huy) {
 }
 function khoGhi() { guiKho(false); }
 function khoHuyPhieu() { if (confirm('Hủy cả phiếu ' + kp.sua.ma + '? Tồn kho sẽ được trả lại như trước khi ghi phiếu.')) guiKho(true); }
-function hienKetQua(msg, ok) {
-  var e = $('kKq'); e.textContent = msg; e.className = 'card kkq ' + (ok ? 'ok' : 'sai'); e.hidden = false;
-  if (navigator.vibrate) navigator.vibrate(ok ? 60 : [60, 60, 60]);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 /** Mở phiếu cũ ra sửa. */
 function moPhieuKho(p) {
   if (kp && kp.dangGui) return;
@@ -177,11 +156,11 @@ function moPhieuKho(p) {
     if (x.ghiChu && ds.indexOf(x.ghiChu) < 0) ds.push(x.ghiChu);
   });
   kp = { kieu: p.kieu === 'Xuất' ? 'xuat' : 'nhap', sl: Object.assign({}, cu), sua: { ma: p.ma, cu: cu, gc: gc, gcGop: ds.join('; ') }, id: null };
-  $('kGhiChu').value = kp.sua.gcGop; $('kTim').value = ''; $('kKq').hidden = true;
+  $('kGhiChu').value = kp.sua.gcGop; $('kTim').value = '';
   veKhung(); locMon(); window.scrollTo({ top: 0, behavior: 'smooth' });
   toast('Đang sửa ' + p.ma + ': đổi SL (về 0 = bỏ món) rồi bấm Lưu sửa');
 }
-function khoBoSua() { khoMoi(); $('kKq').hidden = true; }
+function khoBoSua() { khoMoi(); }
 function khoThoat() { if (kp && kp.dangGui) return; kp = null; man('home'); }
 /** Đang có phiếu chọn dở / đang gửi -> app.js hoãn tự tải bản mới. */
 function khoBan() { return !!kp && (kp.dangGui || !!kp.sua || Object.keys(kp.sl).some(function (n) { return kp.sl[n] > 0; })); }

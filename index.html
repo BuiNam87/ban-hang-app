@@ -76,7 +76,16 @@ select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px
 input.sai{border:2px solid #dc2626;background:#fef2f2}
 .kph{padding:10px 0;border-bottom:1px solid #f1f5f9;cursor:pointer}.kph:last-child{border:0}
 .kph b{color:#15803d}.kph.xuat b{color:#c2410c}.kk{font-size:12px;margin-left:8px;color:#64748b}.km{color:#334155}
-.kkq{font-weight:600;font-size:15px}.kkq.ok{background:#dcfce7;color:#15803d}.kkq.sai{background:#fee2e2;color:#b91c1c}
+.kdd{margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;max-height:340px;overflow:auto}.kdd .kph{padding:10px 12px}
+.kpop{background:#fff;border-radius:20px;width:100%;max-width:420px;padding:22px 18px 18px;max-height:90vh;overflow:auto;text-align:center;animation:hien .25s ease}
+.kpi{width:64px;height:64px;border-radius:50%;margin:0 auto;font-size:34px;line-height:64px;font-weight:700;color:#fff;background:#16a34a;box-shadow:0 0 0 10px #dcfce7}
+.kpi.sai{background:#dc2626;box-shadow:0 0 0 10px #fee2e2}
+.kpt{font-size:19px;font-weight:700;margin-top:18px}.kps{font-size:13px;color:#64748b;margin-top:4px}
+.kbang{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px;text-align:left}
+.kbang th{font-size:12px;color:#64748b;font-weight:600;border-bottom:1px solid #e2e8f0;padding:6px 4px}
+.kbang td{padding:9px 4px;border-bottom:1px solid #f1f5f9}.kbang .so{text-align:right;white-space:nowrap}
+.kbang .tang{color:#15803d;font-weight:700}.kbang .giam{color:#c2410c;font-weight:700}.kbang .ktong td{font-weight:700;border:0}
+.kloi{text-align:left;margin:16px 0 0;padding-left:20px;color:#b91c1c;font-size:14px}.kloi li{margin:6px 0}
 .lbl2{margin-top:12px}[hidden]{display:none!important}
 </style>
 </head>
@@ -111,17 +120,22 @@ input.sai{border:2px solid #dc2626;background:#fef2f2}
       <div class="card ma"><div><div class="lbl" id="kLbl">Phiếu mới</div><b id="kMa">Nhập / xuất kho</b></div>
         <div><button class="btn btn-ghost" id="kBoSua" onclick="khoBoSua()" hidden>✕ Thoát sửa</button>
         <button class="btn btn-ghost" id="kThoat" onclick="khoThoat()">‹ Về</button></div></div>
-      <div class="card kkq" id="kKq" hidden></div>
+      <div class="card"><div class="lbl">Sửa / hủy phiếu cũ</div>
+        <input id="kTimPhieu" type="search" autocomplete="off" enterkeyhint="search" placeholder="🔍 Gõ mã phiếu (VD PN0005 hoặc 5), món, người…">
+        <div class="kdd" id="kPhieu" hidden></div></div>
       <div class="card">
         <div class="seg" id="kKieu"><button data-k="nhap" class="on">⬇ Nhập kho</button><button data-k="xuat">⬆ Xuất kho</button></div>
         <div class="lbl lbl2">Người thực hiện (bắt buộc)</div><input id="kNguoi" type="text" autocomplete="off" placeholder="Tên người nhập / xuất">
         <div class="lbl lbl2">Ghi chú / lý do</div><input id="kGhiChu" type="text" autocomplete="off" placeholder="VD: hàng về đợt 2, xuất đi sửa…">
       </div>
       <div class="card"><div class="lbl">Thiết bị</div><input id="kTim" type="search" autocomplete="off" placeholder="🔍 Tìm món…"><div id="kDs"></div></div>
-      <div class="card"><div class="lbl">Phiếu gần đây · chạm để sửa / hủy</div><div id="kPhieu"></div></div>
       <div class="bar"><div class="in"><div class="sum"><div class="lbl">Tổng SL</div><div id="kTong">0 cái</div></div>
         <button class="btn btn-huy" id="kHuy" style="width:auto;margin:0" onclick="khoHuyPhieu()" hidden>Hủy phiếu</button>
         <button class="btn btn-main" id="kGhi" onclick="khoGhi()" disabled>Ghi phiếu nhập</button></div></div>
+      <div class="ov" id="kOv" hidden><div class="kpop">
+        <div class="kpi" id="kpIcon"></div><div class="kpt" id="kpTieuDe"></div><div class="kps" id="kpPhu"></div>
+        <div id="kpNoi"></div>
+        <button class="btn btn-main" style="width:100%;margin-top:16px" onclick="dongKq()">OK</button></div></div>
     </div>  </div>
 
   <div class="ov" id="qr" hidden><div class="qr">
@@ -139,5 +153,6 @@ input.sai{border:2px solid #dc2626;background:#fef2f2}
 </div>
 <script src="app.js"></script>
 <script src="kho.js"></script>
+<script src="kho-tim-phieu-va-popup-ket-qua.js"></script>
 </body>
 </html>
