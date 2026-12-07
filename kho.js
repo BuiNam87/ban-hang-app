@@ -121,8 +121,8 @@ $('kGhiChu').addEventListener('input', function () { if (kp) kp.id = null; });
 function monGui() {
   var gc = $('kGhiChu').value.trim(), s = kp.sua;
   return Object.keys(kp.sl).filter(function (n) { return kp.sl[n] > 0; }).map(function (n) {
-    // sửa phiếu mà không đổi ghi chú -> giữ ghi chú riêng từng món như cũ
-    return { nhan: n, sl: kp.sl[n], ghiChu: s && gc === s.gcGop ? (s.gc[n] || '') : gc };
+    // sửa phiếu mà không đổi ô ghi chú -> giữ ghi chú riêng từng món; món thêm khi sửa / món trống ghi chú -> ghi chú chung của phiếu
+    return { nhan: n, sl: kp.sl[n], ghiChu: s && gc === s.gcGop ? (s.gc[n] || s.gcGop) : gc };
   });
 }
 function guiKho(huy) {
