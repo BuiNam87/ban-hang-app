@@ -3,7 +3,7 @@
  * Chá»‰ cache file cá»§a app (cÃ¹ng domain); lá»‡nh gá»i Google Apps Script vÃ  áº£nh QR luÃ´n Ä‘i tháº³ng ra máº¡ng.
  * Chiáº¿n lÆ°á»£c: tráº£ báº£n Ä‘Ã£ lÆ°u ngay, Ä‘á»“ng thá»i táº£i báº£n má»›i vá» cho láº§n má»Ÿ sau.
  */
-const CACHE = 'ban-hang-v15';
+const CACHE = 'ban-hang-v16';
 const FILES = ['./', 'index.html', 'app.js', 'kho.js', 'kho-tim-phieu-va-popup-ket-qua.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

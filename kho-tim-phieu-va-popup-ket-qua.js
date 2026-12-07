@@ -1,13 +1,13 @@
 /**
  * Màn hình Kho — phần phụ (dùng biến / hàm của kho.js, app.js):
- *  - Ô tìm phiếu cũ để sửa / hủy: gõ mã (PN0005, hoặc chỉ "5"), tên món, người… -> danh sách thả xuống, chạm để mở.
+ *  - Ô tìm phiếu cũ để sửa / hủy: gõ mã (NK0005, hoặc chỉ "5"), tên món, người… -> danh sách thả xuống, chạm để mở.
  *  - Popup kết quả sau khi ghi / sửa / hủy: bảng Món | SL | Tồn trước → sau; lỗi thì liệt kê từng lỗi.
  */
 var K_TOI_DA = 8; // số phiếu hiện khi chưa gõ gì
 
 /* ---------- Tìm phiếu cũ ---------- */
 function chuoiTimPhieu(p) {
-  return boDau([p.ma, p.ma.replace(/^P[NX]0*/, ''), p.kieu, p.tg, p.nguoi].concat(p.mon.map(function (x) { return x.nhan; })).join(' '));
+  return boDau([p.ma, p.ma.replace(/^(NK|XK)0*/, ''), p.kieu, p.tg, p.nguoi].concat(p.mon.map(function (x) { return x.nhan; })).join(' '));
 }
 function vePhieuKho() {
   var box = $('kPhieu'), q = boDau($('kTimPhieu').value.trim());
@@ -44,7 +44,7 @@ $('kTimPhieu').addEventListener('input', function () { vePhieuKho(); $('kPhieu')
 $('kTimPhieu').addEventListener('blur', function () { $('kPhieu').hidden = true; });
 $('kTimPhieu').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !KHO) return;
-  var q = $('kTimPhieu').value.trim().toUpperCase(), qd = boDau(q);
+  var q = $('kTimPhieu').value.trim().toUpperCase().replace(/^PN(?=\d)/, 'NK').replace(/^PX(?=\d)/, 'XK'), qd = boDau(q);
   var dung = KHO.phieu.filter(function (p) { return p.ma === q; });
   var khop = dung.length ? dung : KHO.phieu.filter(function (p) { return chuoiTimPhieu(p).indexOf(qd) >= 0; });
   if (khop.length === 1) chonPhieu(khop[0]);
