@@ -4,6 +4,7 @@
  *  - taoMa: cấp mã đơn (gọi ngầm ngay khi bấm Tạo đơn, không chặn màn hình)
  *  - luu: ghi đơn vào sheet DuLieuBanHang
  *  - kiemTra: hỏi số tiền bot Telegram đã báo về cho mã đơn (khi đang mở QR)
+ * Màn hình Kho (nhập / xuất kho) ở kho.js. PIN kho (quyền 'kho') chỉ vào được màn Kho.
  */
 var API = 'https://script.google.com/macros/s/AKfycbyJHWINKR4S8ANnk0cqKGxvDwEJLRFLQcP7YYbkZsCMHXX4FPN0_2uKf8g8VwESufMm/exec';
 var DATA = null, don = null, dongSp = [];
@@ -11,7 +12,7 @@ var DATA = null, don = null, dongSp = [];
 function $(id) { return document.getElementById(id); }
 function fmt(n) { return Number(n).toLocaleString('vi-VN'); }
 function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function () { e.hidden = true; }, 2800); }
-function man(id) { $('home').hidden = id !== 'home'; $('form').hidden = id !== 'form'; }
+function man(id) { $('home').hidden = id !== 'home'; $('form').hidden = id !== 'form'; $('kho').hidden = id !== 'kho'; }
 
 /** Gọi API: POST text/plain (không bị chặn CORS). Sai PIN -> quay lại màn nhập PIN. */
 function api(action, data) {
@@ -21,7 +22,7 @@ function api(action, data) {
     .catch(function () { throw new Error('Không kết nối được, kiểm tra mạng rồi thử lại'); })
     .then(function (k) {
       if (k.ok) return k;
-      if (k.loi === 'SAI_PIN') { localStorage.removeItem('pin'); hoiPin('Mã PIN không đúng, nhập lại'); }
+      if (k.loi === 'SAI_PIN') { localStorage.removeItem('pin'); localStorage.removeItem('quyen'); hoiPin('Mã PIN không đúng, nhập lại'); }
       throw new Error(k.loi === 'SAI_PIN' ? 'Sai mã PIN' : k.loi);
     });
 }
@@ -36,7 +37,11 @@ function luuPin() {
   var p = $('pinInput').value.trim();
   if (!p) return;
   localStorage.setItem('pin', p);
-  $('manPin').hidden = true; khoiDong();
+  // Hỏi quyền của PIN: 'chu' (bán hàng + kho) hay 'kho' (chỉ màn Kho)
+  api('quyen').then(function (k) {
+    localStorage.setItem('quyen', k.quyen);
+    $('manPin').hidden = true; khoiDong();
+  }).catch(function (e) { if (e.message !== 'Sai mã PIN') $('pinMsg').textContent = e.message; });
 }
 $('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') luuPin(); });
 
@@ -57,6 +62,7 @@ function hienThongKe(s) { $('stats').textContent = 'Hôm nay: ' + s.soDon + ' đ
 function khoiDong() {
   if (!localStorage.getItem('pin')) { hoiPin(); return; }
   $('manChinh').hidden = false;
+  if (localStorage.getItem('quyen') === 'kho') { $('stats').hidden = true; khoMo(); return; } // nhân viên kho: chỉ màn Kho
   var cache = localStorage.getItem('data');
   if (cache) { apDungDuLieu(JSON.parse(cache)); khoiPhucDon(); }
   taiDuLieu(!!cache);
@@ -323,8 +329,8 @@ if ('serviceWorker' in navigator) {
   var coBanCu = !!navigator.serviceWorker.controller; // lần cài đầu tiên thì không cần tải lại
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!coBanCu) return;
-    if (don) canTaiLai = true; else location.reload();
+    if (don || (typeof khoBan === 'function' && khoBan())) canTaiLai = true; else location.reload();
   });
   navigator.serviceWorker.register('sw.js');
 }
-khoiDong();
+window.addEventListener('DOMContentLoaded', khoiDong); // đợi kho.js nạp xong
